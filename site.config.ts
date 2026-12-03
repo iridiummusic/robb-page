@@ -7,7 +7,7 @@
 export const site = {
   artist: "ROBB",
   // Adresse finale de la page (sans / à la fin)
-  url: "https://robbmusic.netlify.app", // deviendra https://robbmusic.fr
+  url: "https://robbmusic.fr",
   tagline: "Entre chien et loup.",
 
   // Identifiant Deezer de ROBB (ne pas toucher)
