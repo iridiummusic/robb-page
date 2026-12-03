@@ -76,8 +76,10 @@ export const site = {
     tiktok: "https://www.tiktok.com/@robbkpr",
     youtube: "https://www.youtube.com/@robbkpr",
     spotify: "https://open.spotify.com/artist/0nS0zGjOjVBH5xE1M1nBjc",
+    appleMusic: "https://music.apple.com/fr/artist/robb/1707288775",
+    deezer: "https://www.deezer.com/artist/235481721",
   },
-  bookingEmail: "robbprod@gmail.com",
+  bookingEmail: "iridiumusic@gmail.com",
 
   // ── Direction artistique ──
   // "auto" = couleurs tirées de la dernière pochette.
