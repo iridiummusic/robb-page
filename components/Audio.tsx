@@ -84,7 +84,7 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
       setCurrent(t);
       setProgress(0);
       setLoading(true);
-      a.src = `/api/preview?album=${t.album}`;
+      a.src = `/api/preview/${t.album}`;
       a.play().catch(() => setLoading(false));
     },
     [current, ensureGraph]

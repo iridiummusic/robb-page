@@ -19,7 +19,7 @@ export function displayTitle(t: string) {
 
 export default function ReleaseHero({ release, links, headingLevel = 1 }: { release: Release; links: PlatformLink[]; headingLevel?: 1 | 2 }) {
   const H = headingLevel === 1 ? "h1" : "h2";
-  const name = displayTitle(release.name);
+  const name = release.name;
   return (
     <div className="release">
       <TiltCover src={release.cover} alt={`Pochette de ${release.title}`}>
@@ -29,7 +29,7 @@ export default function ReleaseHero({ release, links, headingLevel = 1 }: { rele
           track={{ album: release.id, title: release.name, cover: release.coverSmall, slug: release.slug }}
         />
       </TiltCover>
-      <H className="title" data-long={name.length > 14 ? "1" : undefined}>
+      <H className="title" data-long={name.length > 12 ? "1" : undefined}>
         {name}
       </H>
       <p className="meta">
