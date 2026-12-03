@@ -15,9 +15,13 @@ export async function getClips(limit = 15): Promise<Clip[]> {
         signal: AbortSignal.timeout(6000),
       });
       const xml = await res.text();
-      const clips = [...xml.matchAll(/<entry>[\s\S]*?<yt:videoId>(.*?)<\/yt:videoId>[\s\S]*?<title>(.*?)<\/title>/g)].map(
-        (m) => ({ id: m[1], title: decode(m[2]) })
-      );
+      // les Shorts sont écartés : seuls les vrais clips s'affichent
+      const clips = xml
+        .split("<entry>")
+        .slice(1)
+        .filter((e) => !e.includes("/shorts/"))
+        .map((e) => ({ id: e.match(/<yt:videoId>(.*?)<\/yt:videoId>/)?.[1] ?? "", title: decode(e.match(/<title>(.*?)<\/title>/)?.[1] ?? "") }))
+        .filter((c) => c.id);
       if (clips.length) return clips.slice(0, limit);
     } catch {}
   }
