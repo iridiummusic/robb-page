@@ -114,7 +114,7 @@ export default async function Home() {
             </section>
 
             <section className="block meute" id="meute" aria-labelledby="h-meute">
-              <h2 id="h-meute">Rejoins la Meute</h2>
+              <h2 id="h-meute">Rejoins-nous</h2>
               <p className="hint">Un mail ou un SMS le jour de chaque sortie. Rien d'autre.</p>
               <SubscribeForm source={upcoming ? "countdown" : "home"} label="J'en suis" />
             </section>
