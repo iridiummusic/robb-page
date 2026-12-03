@@ -1,9 +1,8 @@
 import type { Metadata, Viewport } from "next";
-import "@fontsource/big-shoulders-display/700";
-import "@fontsource/big-shoulders-display/900";
-import "@fontsource/pirata-one/400";
-import "@fontsource/instrument-sans/400";
-import "@fontsource/instrument-sans/600";
+import "@fontsource/outfit/400";
+import "@fontsource/outfit/600";
+import "@fontsource/outfit/800";
+import "@fontsource/outfit/900";
 import "./globals.css";
 import { site } from "@/site.config";
 

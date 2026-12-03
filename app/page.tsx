@@ -7,9 +7,10 @@ import Stage from "@/components/Stage";
 import SubscribeForm from "@/components/SubscribeForm";
 import Countdown from "@/components/Countdown";
 import Clip from "@/components/Clip";
-import ReleaseHero, { displayTitle } from "@/components/ReleaseHero";
+import ReleaseHero from "@/components/ReleaseHero";
 import { AudioProvider, PlayButton, PlayerBar } from "@/components/Audio";
 import { Arrow } from "@/components/icons";
+import BrandIcon, { brandName } from "@/components/BrandIcon";
 import type { Metadata } from "next";
 
 export const revalidate = 3600; // la page se reconstruit toute seule chaque heure
@@ -42,36 +43,22 @@ export default async function Home() {
     : baseLinks;
   const clips = allClips.slice(0, 8);
   const concerts = upcomingConcerts();
-  const socials = Object.entries(site.socials).filter(([, url]) => url);
-  const ticker = upcoming
-    ? [upcoming.title, `Sortie le ${formatDate(upcoming.date.slice(0, 10), { day: "numeric", month: "long" })}`, "Pré-enregistre-le"]
-    : [latest.name, latest.detail ?? typeLabel[latest.type], "Dispo partout"];
+  const platforms = (["spotify", "appleMusic", "deezer"] as const)
+    .map((k) => [k, (site.socials as Record<string, string>)[k]] as const)
+    .filter(([, url]) => url);
+  const networks = (["instagram", "tiktok", "youtube"] as const)
+    .map((k) => [k, (site.socials as Record<string, string>)[k]] as const)
+    .filter(([, url]) => url);
 
   return (
     <AudioProvider>
       <Stage cover={heroCover} palette={palette}>
-        {/* Bandeau défilant, comme l'écran LED au-dessus de la scène */}
-        <div className="ticker" aria-hidden>
-          <div className="ticker-track">
-            {Array.from({ length: 6 }).map((_, i) => (
-              <span key={i}>
-                {ticker.map((t) => (
-                  <span key={t}>
-                    {t}
-                    <i>✦</i>
-                  </span>
-                ))}
-              </span>
-            ))}
-          </div>
-        </div>
-
         <header className="topbar">
           <a className="wordmark" href="/" aria-label={`${site.artist}, accueil`}>
             {site.artist}
           </a>
           <a className="topbar-cta" href="#meute">
-            Rejoindre la Meute
+            Rejoins-nous
           </a>
         </header>
 
@@ -86,7 +73,7 @@ export default async function Home() {
                     <span>?</span>
                   </div>
                 )}
-                <h1 className="title">{displayTitle(upcoming.title)}</h1>
+                <h1 className="title">{upcoming.title}</h1>
                 <p className="meta">
                   Sortie le {formatDate(upcoming.date.slice(0, 10), { weekday: "long", day: "numeric", month: "long" })}
                 </p>
@@ -103,6 +90,29 @@ export default async function Home() {
           </section>
 
           <main className="content">
+            <section className="block" aria-labelledby="h-disco">
+              <div className="block-head">
+                <h2 id="h-disco">Catalogue</h2>
+              </div>
+              <ul className="crate">
+                {catalog.map((r) => (
+                  <li key={r.id} className="crate-item">
+                    <a href={`/${r.slug}`} className="crate-link">
+                      <img src={r.coverSmall} alt="" loading="lazy" />
+                      <strong>{r.name}</strong>
+                      <span>
+                        {typeLabel[r.type]} · {r.date.slice(0, 4)}
+                      </span>
+                    </a>
+                    <PlayButton
+                      className="play-mini"
+                      track={{ album: r.id, title: r.name, cover: r.coverSmall, slug: r.slug }}
+                    />
+                  </li>
+                ))}
+              </ul>
+            </section>
+
             <section className="block meute" id="meute" aria-labelledby="h-meute">
               <h2 id="h-meute">Rejoins la Meute</h2>
               <p className="hint">Un mail ou un SMS le jour de chaque sortie. Rien d'autre.</p>
@@ -135,30 +145,6 @@ export default async function Home() {
                 </ul>
               </section>
             )}
-
-            <section className="block" aria-labelledby="h-disco">
-              <div className="block-head">
-                <h2 id="h-disco">Le catalogue</h2>
-                <span className="block-note">{catalog.length} sorties · touche ▶ pour un extrait</span>
-              </div>
-              <ul className="crate">
-                {catalog.map((r) => (
-                  <li key={r.id} className="crate-item">
-                    <a href={`/${r.slug}`} className="crate-link">
-                      <img src={r.coverSmall} alt="" loading="lazy" />
-                      <strong>{r.name}</strong>
-                      <span>
-                        {typeLabel[r.type]} · {r.date.slice(0, 4)}
-                      </span>
-                    </a>
-                    <PlayButton
-                      className="play-mini"
-                      track={{ album: r.id, title: r.name, cover: r.coverSmall, slug: r.slug }}
-                    />
-                  </li>
-                ))}
-              </ul>
-            </section>
 
             {clips.length > 0 && (
               <section className="block" aria-labelledby="h-clips">
@@ -201,24 +187,48 @@ export default async function Home() {
             )}
 
             <footer className="foot">
-              <p className="foot-sign">{site.tagline}</p>
-              <div>
-                <h2>Booking et presse</h2>
-                <a className="mail" href={`mailto:${site.bookingEmail}`}>
-                  {site.bookingEmail}
-                </a>
-              </div>
-              {socials.length > 0 && (
-                <ul className="socials">
-                  {socials.map(([k, url]) => (
+              <section aria-labelledby="h-ecouter">
+                <h2 id="h-ecouter" className="kicker-title">
+                  Écouter<small>Sur les plateformes</small>
+                </h2>
+                <ul className="platforms">
+                  {platforms.map(([k, url]) => (
                     <li key={k}>
                       <a href={url} target="_blank" rel="noopener">
-                        {k === "tiktok" ? "TikTok" : k === "youtube" ? "YouTube" : k[0].toUpperCase() + k.slice(1)}
+                        <span className="brand brand-lg">
+                          <BrandIcon name={k} size={26} />
+                        </span>
+                        <span className="platforms-name">{brandName(k)}</span>
+                        <span className="listen-cta">Écouter</span>
                       </a>
                     </li>
                   ))}
                 </ul>
+              </section>
+              {networks.length > 0 && (
+                <section aria-labelledby="h-reseaux">
+                  <h2 id="h-reseaux" className="kicker-title">
+                    Réseaux<small>Pour me suivre</small>
+                  </h2>
+                  <ul className="networks">
+                    {networks.map(([k, url]) => (
+                      <li key={k}>
+                        <a href={url} target="_blank" rel="noopener" aria-label={brandName(k)}>
+                          <BrandIcon name={k} size={30} />
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
               )}
+              <section aria-labelledby="h-booking">
+                <h2 id="h-booking" className="kicker-title">
+                  Booking<small>et presse</small>
+                </h2>
+                <a className="mail" href={`mailto:${site.bookingEmail}`}>
+                  {site.bookingEmail}
+                </a>
+              </section>
               <p className="legal">
                 © {new Date().getFullYear()} {site.artist} · Iridium Music ·{" "}
                 <a className="legal-link" href="/mentions-legales">
