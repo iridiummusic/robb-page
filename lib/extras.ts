@@ -32,17 +32,24 @@ export async function getClips(limit = 15): Promise<Clip[]> {
 export async function getProducts(): Promise<Product[]> {
   if (!site.shopUrl) return [];
   try {
-    const res = await fetch(`${site.shopUrl}/products.json?limit=${site.shopProductsShown}`, {
+    const res = await fetch(`${site.shopUrl}/products.json?limit=250`, {
       next: { revalidate: 3600 },
       signal: AbortSignal.timeout(6000),
     });
     const json = await res.json();
-    return (json?.products ?? []).slice(0, site.shopProductsShown).map((p: any) => {
+    const all: any[] = json?.products ?? [];
+    const picked = site.shopFeatured.length
+      ? site.shopFeatured.map((h) => all.find((p) => p.handle === h)).filter(Boolean)
+      : all.slice(0, site.shopProductsShown);
+    return picked.map((p: any) => {
       const price = p.variants?.[0]?.price;
+      // Vue de face seule si elle existe (évite les visuels « face + dos »).
+      const imgs: any[] = p.images ?? [];
+      const img = imgs.find((i) => /-front-(?!and)/.test(i.src) && !/right|left/.test(i.src)) ?? imgs[0];
       return {
         title: p.title,
         url: `${site.shopUrl}/products/${p.handle}`,
-        image: p.images?.[0]?.src ?? null,
+        image: img ? `${img.src}${img.src.includes("?") ? "&" : "?"}width=600` : null,
         price: price ? `${Number(price).toLocaleString("fr-FR", { minimumFractionDigits: 0, maximumFractionDigits: 2 })} €` : null,
       };
     });
