@@ -68,7 +68,15 @@ export const site = {
 
   // ── Boutique Shopify (produits lus automatiquement) ──
   shopUrl: "https://robbshop.fr",
-  shopProductsShown: 6,
+  // Un article par collection, dans cet ordre (identifiants Shopify « handle »).
+  // Laisser vide pour afficher les derniers produits.
+  shopFeatured: [
+    "vinyle-stark",                   // Vinyle — STARK
+    "casquette-a-5-panneaux",         // Essential Black 5 Pannels Cap STARK
+    "t-shirt-classique-unisexe-1",    // Essential White T-shirt STARK
+    "sweat-a-capuche-epais-oversize", // Premium Dust Hoodie STARK (gris)
+  ] as string[],
+  shopProductsShown: 4,
 
   // ── Réseaux & contact ──
   socials: {
