@@ -595,7 +595,7 @@ function Meute({ source }: { source: string }) {
       </h2>
       {state === "done" ? (
         <p className={s.meuteDone} role="status">
-          Bienvenue dans la meute. Tu recevras {channel === "sms" ? "un SMS" : "un mail"} le jour de la prochaine sortie.
+          Bienvenue dans la meute. Le prochain son t'arrive d'abord ici, par {channel === "sms" ? "SMS" : "mail"}.
         </p>
       ) : (
         <form className={s.form} onSubmit={onSubmit}>
@@ -609,7 +609,7 @@ function Meute({ source }: { source: string }) {
           <input type="text" name="website" tabIndex={-1} autoComplete="off" className={s.trap} aria-hidden="true" />
           <label className={s.consent}>
             <input type="checkbox" name="consent" required />
-            <span>J'accepte de recevoir un message de ROBB à chaque sortie. Désinscription en un clic (ou STOP par SMS). <a href="/mentions-legales">Données</a></span>
+            <span>J'accepte de recevoir les messages de ROBB pour chaque sortie : l'avant-première, puis le jour J. Désinscription en un clic (ou STOP par SMS). <a href="/mentions-legales">Données</a></span>
           </label>
           {state === "error" && (
             <p className={s.err} role="alert">

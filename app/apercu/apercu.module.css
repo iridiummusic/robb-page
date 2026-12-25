@@ -508,3 +508,26 @@
   .clipBtn { margin-left: 0; padding: 0 12px 0 9px; gap: 5px; font-size: 12px; }
   .platforms a { gap: 7px; padding: 0 9px; font-size: 12px; }
 }
+
+/* ---------- avant-première ---------- */
+.badge { padding: 14px 8px; font-size: 12px; font-stretch: 112%; color: var(--bone); }
+.noCover { position: absolute; inset: 0; display: grid; place-items: center; font-size: 15px; font-weight: 600; font-stretch: 125%; letter-spacing: 0.42em; background: linear-gradient(160deg, #1b1816, #0a0a0a); }
+.seek { max-width: 460px; }
+.seek input {
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 36px;
+  margin: 0;
+  background: linear-gradient(to right, var(--bone) calc(var(--p) * 100%), rgba(237, 232, 225, 0.25) 0) center / 100% 2px no-repeat;
+  cursor: pointer;
+}
+.seek input::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; border: 0; border-radius: 50%; background: var(--bone); }
+.seek input::-moz-range-thumb { width: 14px; height: 14px; border: 0; border-radius: 50%; background: var(--bone); }
+.seek input::-moz-range-track { background: none; }
+.seek > div { display: flex; justify-content: space-between; margin-top: -4px; font-size: 12px; color: var(--ash); font-variant-numeric: tabular-nums; }
+.avantFoot { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 28px; margin-top: 6px; }
+.avantFoot .cta { margin-top: 0; }
+.avant .count [role="timer"] { gap: 16px; margin: 0; }
+.avant .count b { font-size: 30px; }
