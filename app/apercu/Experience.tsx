@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
+import Countdown from "@/components/Countdown";
 import BrandIcon, { brandName } from "@/components/BrandIcon";
 import type { PlatformLink } from "@/lib/platforms";
 import type { Product } from "@/lib/extras";
@@ -31,7 +32,12 @@ export type Concert = {
   soldOut?: boolean;
 };
 
+export type Upcoming = { title: string; date: string; day: string; coverUrl?: string; presaveUrl?: string };
+export type Older = { slug: string; name: string; year: string };
+
 type Props = {
+  upcoming: Upcoming | null; // prochaine sortie annoncée : premier écran, compte à rebours et pré-save
+  older: Older[]; // sorties plus anciennes : une ligne chacune, vers leur page d'écoute
   episodes: Episode[];
   products: Product[];
   concerts: Concert[];
@@ -40,7 +46,7 @@ type Props = {
   shopUrl: string;
 };
 
-export default function Experience({ episodes, products, concerts, socials, booking, shopUrl }: Props) {
+export default function Experience({ upcoming, episodes, older, products, concerts, socials, booking, shopUrl }: Props) {
   const rootRef = useRef<HTMLDivElement>(null);
   const scrollerRef = useRef<HTMLDivElement>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -57,13 +63,18 @@ export default function Experience({ episodes, products, concerts, socials, book
   const [active, setActive] = useState(0); // index du panneau visible
   const [menu, setMenu] = useState(false);
   const [clip, setClip] = useState<Episode | null>(null);
-  const hasShop = products.length > 0;
-  const hasLive = concerts.length > 0; // l'écran n'existe que s'il y a une date à venir
-  const iLive = hasLive ? episodes.length : -1;
-  const iMeute = episodes.length + (hasLive ? 1 : 0);
-  const iShop = hasShop ? iMeute + 1 : -1;
-  const iFin = iMeute + (hasShop ? 2 : 1);
-  const names = [...episodes.map((e) => e.name), ...(hasLive ? ["Sur scène"] : []), "Rejoindre la meute", ...(hasShop ? ["Le vestiaire"] : []), "Contact"];
+  // Ordre des écrans : la musique d'abord. Un écran sans contenu n'existe pas.
+  const screens: { key: string; name: string; number: string }[] = [
+    ...(upcoming ? [{ key: "bientot", name: upcoming.title, number: "" }] : []),
+    ...episodes.map((e) => ({ key: `ep-${e.id}`, name: e.name, number: e.number })),
+    ...(older.length ? [{ key: "avant", name: "Avant", number: "" }] : []),
+    ...(concerts.length ? [{ key: "scene", name: "Sur scène", number: "" }] : []),
+    { key: "meute", name: "Rejoindre la meute", number: "" },
+    ...(products.length ? [{ key: "vestiaire", name: "Le vestiaire", number: "" }] : []),
+    { key: "contact", name: "Contact", number: "" },
+  ];
+  const at = (key: string) => screens.findIndex((x) => x.key === key);
+  const first = upcoming ? 1 : 0; // place de la première sortie dans le défilé
 
   /* ---------- son ---------- */
   const setLevel = useCallback((v: number) => {
@@ -197,16 +208,16 @@ export default function Experience({ episodes, products, concerts, socials, book
   // la musique suit la sortie à l'écran
   useEffect(() => {
     if (!sound) return;
-    const ep = episodes[active];
+    const ep = episodes[active - first];
     if (ep) playEpisode(ep.id);
-  }, [active, sound, episodes, playEpisode]);
+  }, [active, first, sound, episodes, playEpisode]);
 
   const toggleSound = () => {
     if (!sound) {
       soundRef.current = true;
       setSound(true);
       unlockAudio();
-      playEpisode((episodes[active] ?? episodes[0]).id);
+      playEpisode((episodes[active - first] ?? episodes[0]).id);
     } else {
       soundRef.current = false;
       setSound(false);
@@ -248,7 +259,7 @@ export default function Experience({ episodes, products, concerts, socials, book
     return () => window.removeEventListener("keydown", esc);
   }, [menu]);
 
-  const tint = episodes[Math.min(active, episodes.length - 1)];
+  const tint = episodes[Math.max(0, Math.min(active - first, episodes.length - 1))];
 
   return (
     <div
@@ -257,6 +268,7 @@ export default function Experience({ episodes, products, concerts, socials, book
       data-sound={sound}
       style={{ ["--h" as string]: tint.hue, ["--s" as string]: `${Math.max(tint.sat, 8)}%` }}
     >
+      <h1 className="sr-only">ROBB</h1>
       <div className={s.grain} aria-hidden="true" />
 
       {/* ----- barre fixe ----- */}
@@ -276,11 +288,11 @@ export default function Experience({ episodes, products, concerts, socials, book
       </div>
 
       <nav id="index" className={s.index} data-open={menu} inert={!menu} aria-label="Index">
-        <ol>
-          {names.map((name, i) => (
-            <li key={i}>
+        <ol style={{ ["--n" as string]: screens.length }}>
+          {screens.map(({ key, name, number }, i) => (
+            <li key={key}>
               <button type="button" data-on={i === active} onClick={() => { goTo(i, true); setMenu(false); }}>
-                <span>{episodes[i]?.number ?? ""}</span>
+                <span>{number}</span>
                 {name}
               </button>
             </li>
@@ -289,9 +301,9 @@ export default function Experience({ episodes, products, concerts, socials, book
       </nav>
 
       <nav className={s.rail} aria-label="Sections">
-        {names.map((name, i) => (
+        {screens.map(({ key, name }, i) => (
           <button
-            key={i}
+            key={key}
             type="button"
             data-on={i === active}
             onClick={() => goTo(i)}
@@ -302,7 +314,32 @@ export default function Experience({ episodes, products, concerts, socials, book
 
       {/* ----- le défilé ----- */}
       <div ref={scrollerRef} className={s.scroller}>
-        {episodes.map((ep, i) => (
+        {upcoming && (
+          <section data-i={0} className={`${s.ep} ${s.soon}`} data-active={active === 0} aria-label={`Bientôt : ${upcoming.title}`}>
+            {upcoming.coverUrl && <img className={s.backdrop} src={upcoming.coverUrl} alt="" />}
+            {upcoming.coverUrl && (
+              <div className={s.cover}>
+                <img src={upcoming.coverUrl} alt={`Pochette de ${upcoming.title}`} fetchPriority="high" />
+              </div>
+            )}
+            <div className={s.meta}>
+              <h2 className={s.title}>{upcoming.title}</h2>
+              <p className={s.sub}>Sortie le {upcoming.day}</p>
+              <div className={s.count}>
+                <Countdown date={upcoming.date} />
+              </div>
+              {upcoming.presaveUrl && (
+                <a className={s.cta} href={upcoming.presaveUrl} target="_blank" rel="noopener">
+                  Pré-enregistrer
+                </a>
+              )}
+            </div>
+          </section>
+        )}
+
+        {episodes.map((ep, k) => {
+          const i = k + first;
+          return (
           <section
             key={ep.id}
             data-i={i}
@@ -320,7 +357,7 @@ export default function Experience({ episodes, products, concerts, socials, book
               onClick={toggleSound}
               aria-label={sound ? "Couper le son" : `Écouter un extrait de ${ep.name}`}
             >
-              <img src={ep.cover} alt="" loading={i < 2 ? "eager" : "lazy"} fetchPriority={i === 0 ? "high" : "auto"} />
+              <img src={ep.cover} alt="" loading={k < 2 ? "eager" : "lazy"} fetchPriority={i === 0 ? "high" : "auto"} />
               <span className={s.play} aria-hidden="true">
                 <svg viewBox="0 0 24 24">
                   {sound ? <path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" /> : <path d="M8 4.8v14.4L19.5 12z" />}
@@ -354,10 +391,27 @@ export default function Experience({ episodes, products, concerts, socials, book
             </div>
             {i === 0 && <span className={s.next} aria-hidden="true">Fais défiler</span>}
           </section>
-        ))}
+          );
+        })}
 
-        {hasLive && (
-          <section data-i={iLive} className={s.panel} aria-labelledby="live-t">
+        {older.length > 0 && (
+          <section data-i={at("avant")} className={s.panel} aria-labelledby="avant-t">
+            <h2 id="avant-t" className={s.panelTitle}>Avant</h2>
+            <ul className={s.older} style={{ ["--n" as string]: older.length }}>
+              {older.map((r) => (
+                <li key={r.slug}>
+                  <a href={`/${r.slug}`}>
+                    <span>{r.year}</span>
+                    {r.name}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        {concerts.length > 0 && (
+          <section data-i={at("scene")} className={s.panel} aria-labelledby="live-t">
             <div className={s.live}>
               <h2 id="live-t" className={s.panelTitle}>Sur scène</h2>
               <p className={s.liveDate} aria-hidden="true">{concerts[0].short}</p>
@@ -369,7 +423,7 @@ export default function Experience({ episodes, products, concerts, socials, book
                 <p className={s.liveFull}>Complet</p>
               ) : (
                 concerts[0].ticketUrl && (
-                  <a className={s.liveCta} href={concerts[0].ticketUrl} target="_blank" rel="noopener">
+                  <a className={s.cta} href={concerts[0].ticketUrl} target="_blank" rel="noopener">
                     Prendre ma place
                   </a>
                 )
@@ -389,12 +443,12 @@ export default function Experience({ episodes, products, concerts, socials, book
           </section>
         )}
 
-        <section data-i={iMeute} className={s.panel} aria-labelledby="meute-t">
+        <section data-i={at("meute")} className={s.panel} aria-labelledby="meute-t">
           <Meute />
         </section>
 
-        {hasShop && (
-          <section data-i={iShop} className={s.panel} aria-labelledby="vestiaire-t">
+        {products.length > 0 && (
+          <section data-i={at("vestiaire")} className={s.panel} aria-labelledby="vestiaire-t">
             <div className={s.vestiaire}>
               <h2 id="vestiaire-t" className={s.panelTitle}>Le vestiaire</h2>
               <ul>
@@ -414,7 +468,7 @@ export default function Experience({ episodes, products, concerts, socials, book
           </section>
         )}
 
-        <section data-i={iFin} className={s.panel} aria-label="Contact">
+        <section data-i={at("contact")} className={s.panel} aria-label="Contact">
           <div className={s.fin}>
             <p className={s.finBig}>ROBB</p>
             <ul className={s.socials}>
@@ -471,11 +525,13 @@ export default function Experience({ episodes, products, concerts, socials, book
 function Meute() {
   const [state, setState] = useState<"idle" | "sending" | "done" | "error">("idle");
   const [msg, setMsg] = useState("");
+  const [channel, setChannel] = useState<"email" | "sms">("email");
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
     setState("sending");
+    const utm = new URLSearchParams(window.location.search).get("utm_source");
     const res = await fetch("/api/subscribe", {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -483,12 +539,14 @@ function Meute() {
         contact: f.get("contact"),
         consent: f.get("consent") === "on",
         website: f.get("website"),
-        source: "apercu",
+        source: utm ? `home/${utm}` : "home",
       }),
     }).catch(() => null);
     const json = await res?.json().catch(() => ({}));
-    if (res?.ok) setState("done");
-    else {
+    if (res?.ok) {
+      setChannel(json?.channel === "sms" ? "sms" : "email");
+      setState("done");
+    } else {
       setMsg(json?.error ?? "Pas de connexion. Réessaie dans un instant.");
       setState("error");
     }
@@ -505,7 +563,7 @@ function Meute() {
       </h2>
       {state === "done" ? (
         <p className={s.meuteDone} role="status">
-          Bienvenue. Le prochain épisode t'arrivera avant tout le monde.
+          Bienvenue dans la meute. Tu recevras {channel === "sms" ? "un SMS" : "un mail"} le jour de la prochaine sortie.
         </p>
       ) : (
         <form className={s.form} onSubmit={onSubmit}>
@@ -519,7 +577,7 @@ function Meute() {
           <input type="text" name="website" tabIndex={-1} autoComplete="off" className={s.trap} aria-hidden="true" />
           <label className={s.consent}>
             <input type="checkbox" name="consent" required />
-            <span>J'accepte de recevoir un message de ROBB à chaque sortie. Désinscription en un clic.</span>
+            <span>J'accepte de recevoir un message de ROBB à chaque sortie. Désinscription en un clic (ou STOP par SMS). <a href="/mentions-legales">Données</a></span>
           </label>
           {state === "error" && (
             <p className={s.err} role="alert">
