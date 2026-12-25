@@ -1,11 +1,9 @@
 import type { Metadata } from "next";
-import "@fontsource-variable/archivo/wdth.css";
 import { getCatalog, formatDate } from "@/lib/catalog";
-import { getPlatformLinks } from "@/lib/platforms";
-import { paletteFromCover } from "@/lib/palette";
-import { getProducts, getClips, clipFor, upcomingConcerts } from "@/lib/extras";
+import { getProducts, getClips } from "@/lib/extras";
+import { toEpisode, toOlder, concertScreens, footer } from "@/lib/episodes";
 import { site } from "@/site.config";
-import Experience, { type Episode } from "./apercu/Experience";
+import Experience from "./apercu/Experience";
 
 export const revalidate = 3600; // la page se reconstruit toute seule chaque heure
 
@@ -23,49 +21,20 @@ export async function generateMetadata(): Promise<Metadata> {
 const EPISODES = 8;
 
 export default async function Home() {
-  const [all, clips] = await Promise.all([getCatalog(), getClips()]);
-  const catalog = all.slice(0, EPISODES);
+  const [all, clips, products] = await Promise.all([getCatalog(), getClips(), getProducts()]);
+  const episodes = await Promise.all(
+    all.slice(0, EPISODES).map((r) => toEpisode(r, clips, ["spotify", "appleMusic", "deezer"]))
+  );
   const next = site.upcoming && new Date(site.upcoming.date).getTime() > Date.now() ? site.upcoming : null;
-  const [episodes, products] = await Promise.all([
-    Promise.all(
-      catalog.map(async (r): Promise<Episode> => {
-        const [links, palette] = await Promise.all([getPlatformLinks(r), paletteFromCover(r.coverSmall)]);
-        const ls = r.detail?.match(/LIVE SESSION\s*0?(\d+)/i);
-        return {
-          id: r.id,
-          slug: r.slug,
-          name: r.name,
-          number: ls ? ls[1].padStart(2, "0") : r.slug === "stark" ? "III" : r.date.slice(2, 4),
-          kind: ls ? `Live Session ${ls[1].padStart(2, "0")}` : r.type === "album" ? "Album" : r.type === "ep" ? "EP" : "Single",
-          feat: r.detail?.match(/feat\.?\s*([^·\]]+)/i)?.[1]?.trim() ?? null,
-          date: formatDate(r.date),
-          cover: r.cover,
-          coverSmall: r.coverSmall,
-          hue: palette.hue,
-          sat: palette.sat,
-          // la liste choisie à la main passe avant le flux de la chaîne ; pour un album, elle seule compte
-          clip: (clipFor(r.name, site.youtubeVideos) ?? (r.type === "album" ? null : clipFor(r.name, clips)))?.id ?? null,
-          links: links.filter((l) => ["spotify", "appleMusic", "deezer"].includes(l.key)),
-        };
-      })
-    ),
-    getProducts(),
-  ]);
 
   return (
     <Experience
       upcoming={next && { ...next, day: formatDate(next.date.slice(0, 10), { weekday: "long", day: "numeric", month: "long" }) }}
-      older={all.slice(EPISODES).map((r) => ({ slug: r.slug, name: r.name, year: r.date.slice(0, 4) }))}
       episodes={episodes}
+      older={all.slice(EPISODES).map(toOlder)}
+      concerts={concertScreens()}
       products={products}
-      concerts={upcomingConcerts().map((c) => ({
-        ...c,
-        short: `${c.date.slice(8, 10)}.${c.date.slice(5, 7)}`,
-        long: formatDate(c.date, { weekday: "long", day: "numeric", month: "long", year: "numeric" }),
-      }))}
-      socials={Object.entries(site.socials).map(([key, url]) => ({ key, url: url as string }))}
-      booking={site.bookingEmail}
-      shopUrl={site.shopUrl}
+      {...footer}
     />
   );
 }

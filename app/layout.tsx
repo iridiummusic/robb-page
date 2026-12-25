@@ -1,8 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import "@fontsource/outfit/400";
-import "@fontsource/outfit/600";
-import "@fontsource/outfit/800";
-import "@fontsource/outfit/900";
+import "@fontsource-variable/archivo/wdth.css";
 import "./globals.css";
 import { site } from "@/site.config";
 
