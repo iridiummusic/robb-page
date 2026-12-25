@@ -1,15 +1,10 @@
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { getRelease, getCatalog } from "@/lib/catalog";
-import { getPlatformLinks } from "@/lib/platforms";
-import { paletteFromCover } from "@/lib/palette";
+import { getClips, getProducts } from "@/lib/extras";
+import { toEpisode, toOlder, concertScreens, footer } from "@/lib/episodes";
 import { site } from "@/site.config";
-import Stage from "@/components/Stage";
-import SubscribeForm from "@/components/SubscribeForm";
-import Clip from "@/components/Clip";
-import ReleaseHero from "@/components/ReleaseHero";
-import { AudioProvider, PlayerBar } from "@/components/Audio";
-import { getClips, clipFor } from "@/lib/extras";
+import Experience from "../apercu/Experience";
 
 export const revalidate = 86400;
 export const dynamicParams = true;
@@ -31,74 +26,27 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
-/** Smartlink : une page par sortie, permanente. */
+/** Smartlink : une page par sortie, permanente. Le lien à partager pour un morceau. */
 export default async function ReleasePage({ params }: Props) {
   const slug = (await params).slug;
   const r = await getRelease(slug);
   if (!r) notFound();
-  const [baseLinks, palette, clips, catalog] = await Promise.all([
-    getPlatformLinks(r),
-    paletteFromCover(r.cover),
-    getClips(),
+  const [catalog, clips, products] = await Promise.all([
     getCatalog(),
+    getClips(),
+    slug === "stark" ? getProducts() : [], // le merch actuel est celui de STARK
   ]);
-  const clip = clipFor(r.name, clips);
-  const links = clip
-    ? [...baseLinks, { key: "youtube", label: "YouTube", url: `https://www.youtube.com/watch?v=${clip.id}` }]
-    : baseLinks;
-  const i = catalog.findIndex((x) => x.slug === r.slug);
-  const newer = i > 0 ? catalog[i - 1] : null;
-  const older = i >= 0 && i < catalog.length - 1 ? catalog[i + 1] : null;
 
   return (
-    <AudioProvider>
-      <Stage cover={r.cover} palette={palette}>
-        <header className="topbar">
-          <a className="wordmark" href="/" aria-label={`${site.artist}, accueil`}>
-            {site.artist}
-          </a>
-          <a className="topbar-cta" href="/">
-            Toute la musique
-          </a>
-        </header>
-        <div className="smart">
-          <ReleaseHero release={r} links={links} />
-          {clip && (
-            <section className="block" aria-labelledby="h-clip">
-              <h2 id="h-clip">Le clip</h2>
-              <Clip id={clip.id} title={clip.title} />
-            </section>
-          )}
-          <section className="block meute" aria-labelledby="h-meute">
-            <h2 id="h-meute">Rejoins-nous</h2>
-            <p className="hint">Un mail ou un SMS le jour de chaque sortie. Rien d'autre.</p>
-            <SubscribeForm source={`smartlink/${r.slug}`} label="J'en suis" />
-          </section>
-          {(newer || older) && (
-            <nav className="neighbors" aria-label="Autres sorties">
-              {newer && (
-                <a href={`/${newer.slug}`}>
-                  <img src={newer.coverSmall} alt="" />
-                  <span>
-                    <small>Plus récent</small>
-                    {newer.name}
-                  </span>
-                </a>
-              )}
-              {older && (
-                <a href={`/${older.slug}`} className="older">
-                  <span>
-                    <small>Plus ancien</small>
-                    {older.name}
-                  </span>
-                  <img src={older.coverSmall} alt="" />
-                </a>
-              )}
-            </nav>
-          )}
-        </div>
-        <PlayerBar />
-      </Stage>
-    </AudioProvider>
+    <Experience
+      solo
+      source={`smartlink/${r.slug}`}
+      upcoming={null}
+      episodes={[await toEpisode(r, clips, ["spotify", "appleMusic", "deezer", "youtubeMusic"])]}
+      older={catalog.filter((x) => x.slug !== r.slug).map(toOlder)}
+      concerts={concertScreens()}
+      products={products}
+      {...footer}
+    />
   );
 }
