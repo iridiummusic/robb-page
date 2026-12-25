@@ -305,12 +305,12 @@ export default function Experience({ episodes, products, socials, booking, shopU
             <span>Entrer</span>
           </button>
           <p className={s.seuilHint}>Maintiens pour entrer</p>
-        </div>
-        <div className={s.seuilFoot}>
-          <span>{episodes[0].name}, {episodes[0].kind}</span>
           <button type="button" className={s.quiet} onClick={() => enter(false)}>
             Entrer sans le son
           </button>
+        </div>
+        <div className={s.seuilFoot}>
+          <span>{episodes[0].name}</span>
         </div>
       </div>
 
