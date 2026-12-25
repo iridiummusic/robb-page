@@ -5,9 +5,9 @@ export const metadata = { title: "Mentions légales et confidentialité" };
 export default function Legal() {
   const l = site.legal;
   return (
-    <div className="stage" style={{ padding: "0 20px 64px" }}>
+    <div className="legal-wrap">
       <article className="legal-page">
-        <a className="wordmark" href="/" style={{ display: "inline-block", padding: "22px 0 10px" }}>{site.artist}</a>
+        <a className="wordmark-sm" href="/">{site.artist}</a>
         <h1>Mentions légales</h1>
         <p>
           Ce site est édité par {l.company}
