@@ -28,8 +28,6 @@ type Props = {
   shopUrl: string;
 };
 
-const HOLD_MS = 900;
-
 export default function Experience({ episodes, products, socials, booking, shopUrl }: Props) {
   const rootRef = useRef<HTMLDivElement>(null);
   const scrollerRef = useRef<HTMLDivElement>(null);
@@ -37,14 +35,11 @@ export default function Experience({ episodes, products, socials, booking, shopU
   const ctxRef = useRef<AudioContext | null>(null);
   const gainRef = useRef<GainNode | null>(null);
   const analyserRef = useRef<AnalyserNode | null>(null);
-  const holdRaf = useRef(0);
-  const holdStart = useRef(0);
   const currentId = useRef<number | null>(null);
-  const entered = useRef(false);
-  const mutedRef = useRef(false);
+  const request = useRef(0); // dernière demande de lecture : les précédentes s'annulent
+  const soundRef = useRef(false);
 
-  const [phase, setPhase] = useState<"seuil" | "opening" | "inside">("seuil");
-  const [muted, setMuted] = useState(false);
+  const [sound, setSound] = useState(false); // le son ne part que si on le demande
   const [active, setActive] = useState(0); // index du panneau visible
   const [menu, setMenu] = useState(false);
   const hasShop = products.length > 0;
@@ -119,80 +114,33 @@ export default function Experience({ episodes, products, socials, booking, shopU
     async (id: number) => {
       const a = audioRef.current;
       if (!a) return;
+      const me = ++request.current;
       if (currentId.current === id && !a.paused) return fadeTo(1, 0.4);
       if (currentId.current !== null && !a.paused) {
         fadeTo(0, 0.35);
         await new Promise((r) => setTimeout(r, 360));
+        if (me !== request.current || !soundRef.current) return;
       }
-      currentId.current = id;
-      a.src = `/api/preview/${id}`;
+      if (currentId.current !== id) {
+        currentId.current = id;
+        a.src = `/api/preview/${id}`;
+      }
       try {
-        await ctxRef.current?.resume();
+        // rien d'asynchrone avant play() : le navigateur exige que la lecture parte dans le geste
+        ctxRef.current?.resume();
         await a.play();
         fadeTo(1, 0.6);
       } catch {
-        /* lecture refusée par le navigateur : l'utilisateur relancera avec le bouton son */
+        /* lecture refusée : le prochain toucher relance (voir plus bas) */
       }
     },
     [fadeTo]
   );
 
-  /* ---------- seuil : maintenir pour entrer ---------- */
-  const enter = useCallback(
-    (withSound: boolean) => {
-      entered.current = true;
-      cancelAnimationFrame(holdRaf.current);
-      rootRef.current?.style.setProperty("--hold", "1");
-      if (withSound) {
-        unlockAudio();
-        if (audioRef.current && !audioRef.current.paused) fadeTo(1, 1.2);
-        else playEpisode(episodes[0].id);
-      } else {
-        mutedRef.current = true;
-        setMuted(true);
-      }
-      navigator.vibrate?.(12);
-      setPhase("opening");
-      setTimeout(() => setPhase("inside"), 1150);
-    },
-    [episodes, playEpisode, unlockAudio, fadeTo]
-  );
-
-  const holdTick = useCallback(() => {
-    const p = Math.min(1, (performance.now() - holdStart.current) / HOLD_MS);
-    rootRef.current?.style.setProperty("--hold", p.toFixed(3));
-    if (p >= 1) enter(true);
-    else holdRaf.current = requestAnimationFrame(holdTick);
-  }, [enter]);
-
-  const holdDown = useCallback(() => {
-    if (phase !== "seuil" || entered.current) return;
-    // iOS : le son doit démarrer pendant le geste. On lance l'extrait en silence, le volume monte à l'entrée.
-    unlockAudio();
-    ctxRef.current?.resume();
-    const a = audioRef.current;
-    if (a && currentId.current !== episodes[0].id) {
-      currentId.current = episodes[0].id;
-      a.src = `/api/preview/${episodes[0].id}`;
-    }
-    if (a?.paused) a.play().catch(() => {});
-    holdStart.current = performance.now();
-    cancelAnimationFrame(holdRaf.current);
-    holdRaf.current = requestAnimationFrame(holdTick);
-  }, [phase, holdTick, unlockAudio, episodes]);
-
-  const holdUp = useCallback(() => {
-    if (phase !== "seuil" || entered.current) return;
-    cancelAnimationFrame(holdRaf.current);
-    rootRef.current?.style.setProperty("--hold", "0");
-    audioRef.current?.pause();
-  }, [phase]);
-
-  // Sur téléphone, le navigateur n'autorise le son qu'au relâchement du doigt :
-  // dès que l'entrée est faite, le premier relâchement (celui du maintien) lance la musique.
+  // Si le navigateur a coupé ou refusé la lecture (retour sur l'onglet, appel…), le prochain toucher la relance.
   useEffect(() => {
     const kick = () => {
-      if (!entered.current || mutedRef.current) return;
+      if (!soundRef.current) return;
       const a = audioRef.current;
       const ctx = ctxRef.current;
       if (!a) return;
@@ -231,25 +179,22 @@ export default function Experience({ episodes, products, socials, booking, shopU
 
   // la musique suit la sortie à l'écran
   useEffect(() => {
-    if (phase !== "inside" || muted) return;
+    if (!sound) return;
     const ep = episodes[active];
     if (ep) playEpisode(ep.id);
-  }, [active, phase, muted, episodes, playEpisode]);
+  }, [active, sound, episodes, playEpisode]);
 
   const toggleSound = () => {
-    if (muted) {
-      mutedRef.current = false;
-      setMuted(false);
+    if (!sound) {
+      soundRef.current = true;
+      setSound(true);
       unlockAudio();
-      const ep = episodes[active] ?? episodes[0];
-      currentId.current = null;
-      playEpisode(ep.id);
+      playEpisode((episodes[active] ?? episodes[0]).id);
     } else {
-      mutedRef.current = true;
-      setMuted(true);
+      soundRef.current = false;
+      setSound(false);
       fadeTo(0, 0.3);
-      setTimeout(() => audioRef.current?.pause(), 320);
-      setLevel(0);
+      setTimeout(() => !soundRef.current && audioRef.current?.pause(), 320);
     }
   };
 
@@ -271,48 +216,10 @@ export default function Experience({ episodes, products, socials, booking, shopU
     <div
       ref={rootRef}
       className={s.root}
-      data-phase={phase}
+      data-sound={sound}
       style={{ ["--h" as string]: tint.hue, ["--s" as string]: `${Math.max(tint.sat, 8)}%` }}
     >
       <div className={s.grain} aria-hidden="true" />
-
-      {/* ----- le seuil ----- */}
-      <div className={s.seuil} aria-hidden={phase === "inside"}>
-        <img className={s.seuilCover} src={episodes[0].cover} alt="" />
-        <span className={s.wordmark}>ROBB</span>
-        <div className={s.seuilCenter}>
-          <button
-            type="button"
-            className={s.hold}
-            onPointerDown={holdDown}
-            onPointerUp={holdUp}
-            onPointerLeave={holdUp}
-            onPointerCancel={holdUp}
-            onContextMenu={(e) => e.preventDefault()}
-            onKeyDown={(e) => {
-              if ((e.key === " " || e.key === "Enter") && !e.repeat) {
-                e.preventDefault();
-                holdDown();
-              }
-            }}
-            onKeyUp={(e) => (e.key === " " || e.key === "Enter") && holdUp()}
-            aria-label="Maintenir pour entrer, avec le son"
-          >
-            <svg viewBox="0 0 120 120" aria-hidden="true">
-              <circle cx="60" cy="60" r="56" className={s.holdTrack} />
-              <circle cx="60" cy="60" r="56" className={s.holdFill} pathLength={1} />
-            </svg>
-            <span>Entrer</span>
-          </button>
-          <p className={s.seuilHint}>Maintiens pour entrer</p>
-          <button type="button" className={s.quiet} onClick={() => enter(false)}>
-            Entrer sans le son
-          </button>
-        </div>
-        <div className={s.seuilFoot}>
-          <span>{episodes[0].name}</span>
-        </div>
-      </div>
 
       {/* ----- barre fixe ----- */}
       <div className={s.chrome}>
@@ -322,11 +229,11 @@ export default function Experience({ episodes, products, socials, booking, shopU
         <button type="button" className={s.indexBtn} onClick={() => setMenu(!menu)} aria-expanded={menu} aria-controls="index">
           {menu ? "Fermer" : "Index"}
         </button>
-        <button type="button" className={s.sound} onClick={toggleSound} aria-pressed={!muted} aria-label={muted ? "Activer le son" : "Couper le son"}>
-          <span className={s.bars} data-on={!muted} aria-hidden="true">
+        <button type="button" className={s.sound} onClick={toggleSound} aria-pressed={sound}>
+          <span className={s.bars} data-on={sound} aria-hidden="true">
             <i /><i /><i /><i />
           </span>
-          {muted ? "Son coupé" : "Son"}
+          {sound ? "Couper le son" : "Activer le son"}
         </button>
       </div>
 
@@ -368,9 +275,20 @@ export default function Experience({ episodes, products, socials, booking, shopU
           >
             {Math.abs(i - active) <= 1 && <img className={s.backdrop} src={ep.coverSmall} alt="" />}
             <span className={s.num} aria-hidden="true">{ep.number}</span>
-            <figure className={s.cover}>
-              <img src={ep.cover} alt={`Pochette de ${ep.name}`} loading={i < 2 ? "eager" : "lazy"} />
-            </figure>
+            <button
+              type="button"
+              className={s.cover}
+              data-first={i === 0}
+              onClick={toggleSound}
+              aria-label={sound ? "Couper le son" : `Écouter un extrait de ${ep.name}`}
+            >
+              <img src={ep.cover} alt="" loading={i < 2 ? "eager" : "lazy"} fetchPriority={i === 0 ? "high" : "auto"} />
+              <span className={s.play} aria-hidden="true">
+                <svg viewBox="0 0 24 24">
+                  {sound ? <path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" /> : <path d="M8 4.8v14.4L19.5 12z" />}
+                </svg>
+              </span>
+            </button>
             <div className={s.meta}>
               <h2 className={s.title}>{ep.name}</h2>
               <p className={s.sub}>
