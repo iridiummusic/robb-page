@@ -76,3 +76,36 @@ export async function sendSmsCampaign(opts: { name: string; sender: string; cont
   if (!send.ok) throw new Error((await send.json().catch(() => ({})))?.message || "envoi campagne SMS");
   return json.id as number;
 }
+
+/** Un mail au propriétaire du site (connexion au Studio, essais). */
+export async function sendToOwner(opts: { to: string; subject: string; html: string; senderName: string; senderEmail: string }) {
+  const res = await fetch(`${API}/smtp/email`, {
+    method: "POST",
+    headers: headers(),
+    body: JSON.stringify({ sender: { name: opts.senderName, email: opts.senderEmail }, to: [{ email: opts.to }], subject: opts.subject, htmlContent: opts.html }),
+  });
+  if (res.ok) return;
+  const why = (await res.json().catch(() => ({})))?.message ?? `Brevo ${res.status}`;
+  // Envois « transactionnels » pas encore activés chez Brevo : on passe par l'envoi d'essai d'une campagne, supprimée ensuite.
+  const draft = await fetch(`${API}/emailCampaigns`, {
+    method: "POST",
+    headers: headers(),
+    body: JSON.stringify({ name: `Studio ${Date.now()}`, subject: opts.subject, sender: { name: opts.senderName, email: opts.senderEmail }, htmlContent: opts.html, recipients: { listIds: [listId()] } }),
+  });
+  const id = (await draft.json().catch(() => ({})))?.id;
+  if (!draft.ok || !id) throw new Error(why);
+  const test = await fetch(`${API}/emailCampaigns/${id}/sendTest`, { method: "POST", headers: headers(), body: JSON.stringify({ emailTo: [opts.to] }) });
+  await fetch(`${API}/emailCampaigns/${id}`, { method: "DELETE", headers: headers() }).catch(() => {});
+  if (!test.ok) throw new Error(why);
+}
+
+/** Nombre d'inscrits dans la liste. */
+export async function fanCount(): Promise<number | null> {
+  try {
+    const res = await fetch(`${API}/contacts/lists/${listId()}`, { headers: headers(), cache: "no-store" });
+    const json = await res.json();
+    return typeof json?.uniqueSubscribers === "number" ? json.uniqueSubscribers : (json?.totalSubscribers ?? null);
+  } catch {
+    return null;
+  }
+}
