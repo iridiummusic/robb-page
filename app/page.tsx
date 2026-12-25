@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { getCatalog, formatDate } from "@/lib/catalog";
 import { getProducts, getClips } from "@/lib/extras";
 import { toEpisode, toOlder, concertScreens, footer } from "@/lib/episodes";
+import { coverPath, isBefore, readAvant, releaseTime } from "@/lib/avant";
 import { site } from "@/site.config";
 import Experience from "./apercu/Experience";
 
@@ -25,11 +26,18 @@ export default async function Home() {
   const episodes = await Promise.all(
     all.slice(0, EPISODES).map((r) => toEpisode(r, clips, ["spotify", "appleMusic", "deezer"]))
   );
-  const next = site.upcoming && new Date(site.upcoming.date).getTime() > Date.now() ? site.upcoming : null;
+  // prochaine sortie : celle du Studio, sinon celle de site.config.ts
+  const a = await readAvant();
+  const next =
+    a?.onHome && isBefore(a)
+      ? { title: a.title, date: new Date(releaseTime(a.date)).toISOString(), day: a.date, coverUrl: coverPath(a) ?? undefined, presaveUrl: a.presaveUrl ?? undefined }
+      : site.upcoming && new Date(site.upcoming.date).getTime() > Date.now()
+        ? { ...site.upcoming, day: site.upcoming.date.slice(0, 10) }
+        : null;
 
   return (
     <Experience
-      upcoming={next && { ...next, day: formatDate(next.date.slice(0, 10), { weekday: "long", day: "numeric", month: "long" }) }}
+      upcoming={next && { ...next, day: formatDate(next.day, { weekday: "long", day: "numeric", month: "long" }) }}
       episodes={episodes}
       older={all.slice(EPISODES).map(toOlder)}
       concerts={concertScreens()}
