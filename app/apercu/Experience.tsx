@@ -2,25 +2,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Countdown from "@/components/Countdown";
 import BrandIcon, { brandName } from "@/components/BrandIcon";
-import type { PlatformLink } from "@/lib/platforms";
+import type { Episode, Older } from "@/lib/episodes";
 import type { Product } from "@/lib/extras";
 import s from "./apercu.module.css";
-
-export type Episode = {
-  id: number;
-  slug: string;
-  name: string;
-  number: string;
-  kind: string;
-  feat: string | null;
-  date: string;
-  cover: string;
-  coverSmall: string;
-  hue: number;
-  sat: number;
-  clip: string | null; // identifiant YouTube
-  links: PlatformLink[];
-};
 
 export type Concert = {
   date: string;
@@ -33,9 +17,10 @@ export type Concert = {
 };
 
 export type Upcoming = { title: string; date: string; day: string; coverUrl?: string; presaveUrl?: string };
-export type Older = { slug: string; name: string; year: string };
 
 type Props = {
+  solo?: boolean; // page d'un seul morceau : les plateformes sont nommées, l'écran suivant liste toute la musique
+  source?: string; // d'où viennent les inscrits
   upcoming: Upcoming | null; // prochaine sortie annoncée : premier écran, compte à rebours et pré-save
   older: Older[]; // sorties plus anciennes : une ligne chacune, vers leur page d'écoute
   episodes: Episode[];
@@ -46,7 +31,7 @@ type Props = {
   shopUrl: string;
 };
 
-export default function Experience({ upcoming, episodes, older, products, concerts, socials, booking, shopUrl }: Props) {
+export default function Experience({ solo = false, source = "home", upcoming, episodes, older, products, concerts, socials, booking, shopUrl }: Props) {
   const rootRef = useRef<HTMLDivElement>(null);
   const scrollerRef = useRef<HTMLDivElement>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -67,7 +52,7 @@ export default function Experience({ upcoming, episodes, older, products, concer
   const screens: { key: string; name: string; number: string }[] = [
     ...(upcoming ? [{ key: "bientot", name: upcoming.title, number: "" }] : []),
     ...episodes.map((e) => ({ key: `ep-${e.id}`, name: e.name, number: e.number })),
-    ...(older.length ? [{ key: "avant", name: "Avant", number: "" }] : []),
+    ...(older.length ? [{ key: "avant", name: solo ? "Toute la musique" : "Avant", number: "" }] : []),
     ...(concerts.length ? [{ key: "scene", name: "Sur scène", number: "" }] : []),
     { key: "meute", name: "Rejoindre la meute", number: "" },
     ...(products.length ? [{ key: "vestiaire", name: "Le vestiaire", number: "" }] : []),
@@ -268,14 +253,18 @@ export default function Experience({ upcoming, episodes, older, products, concer
       data-sound={sound}
       style={{ ["--h" as string]: tint.hue, ["--s" as string]: `${Math.max(tint.sat, 8)}%` }}
     >
-      <h1 className="sr-only">ROBB</h1>
+      <h1 className="sr-only">{solo ? `${episodes[0].name}, ROBB` : "ROBB"}</h1>
       <div className={s.grain} aria-hidden="true" />
 
       {/* ----- barre fixe ----- */}
       <div className={s.chrome}>
-        <button type="button" className={s.wordmarkBtn} onClick={() => { setMenu(false); goTo(0); }}>
-          ROBB
-        </button>
+        {solo ? (
+          <a href="/" className={s.wordmarkBtn} aria-label="ROBB, accueil">ROBB</a>
+        ) : (
+          <button type="button" className={s.wordmarkBtn} onClick={() => { setMenu(false); goTo(0); }}>
+            ROBB
+          </button>
+        )}
         <button type="button" className={s.indexBtn} onClick={() => setMenu(!menu)} aria-expanded={menu} aria-controls="index">
           {menu ? "Fermer" : "Index"}
         </button>
@@ -343,7 +332,7 @@ export default function Experience({ upcoming, episodes, older, products, concer
           <section
             key={ep.id}
             data-i={i}
-            className={s.ep}
+            className={solo ? `${s.ep} ${s.solo}` : s.ep}
             data-active={i === active}
             style={{ ["--eh" as string]: ep.hue, ["--es" as string]: `${Math.max(ep.sat, 8)}%` }}
             aria-label={`${ep.name}, ${ep.kind}`}
@@ -371,6 +360,9 @@ export default function Experience({ upcoming, episodes, older, products, concer
                 {ep.feat ? `, avec ${ep.feat}` : ""}
                 <span>{ep.date}</span>
               </p>
+              {solo ? (
+                <SoloLinks ep={ep} onClip={() => openClip(ep)} />
+              ) : (
               <ul className={s.listen}>
                 {ep.links.map((l) => (
                   <li key={l.key}>
@@ -388,6 +380,7 @@ export default function Experience({ upcoming, episodes, older, products, concer
                   </li>
                 )}
               </ul>
+              )}
             </div>
             {i === 0 && <span className={s.next} aria-hidden="true">Fais défiler</span>}
           </section>
@@ -396,8 +389,8 @@ export default function Experience({ upcoming, episodes, older, products, concer
 
         {older.length > 0 && (
           <section data-i={at("avant")} className={s.panel} aria-labelledby="avant-t">
-            <h2 id="avant-t" className={s.panelTitle}>Avant</h2>
-            <ul className={s.older} style={{ ["--n" as string]: older.length }}>
+            <h2 id="avant-t" className={s.panelTitle}>{solo ? "Toute la musique" : "Avant"}</h2>
+            <ul className={s.older} data-solo={solo} style={{ ["--n" as string]: older.length }}>
               {older.map((r) => (
                 <li key={r.slug}>
                   <a href={`/${r.slug}`}>
@@ -444,7 +437,7 @@ export default function Experience({ upcoming, episodes, older, products, concer
         )}
 
         <section data-i={at("meute")} className={s.panel} aria-labelledby="meute-t">
-          <Meute />
+          <Meute source={source} />
         </section>
 
         {products.length > 0 && (
@@ -522,7 +515,46 @@ export default function Experience({ upcoming, episodes, older, products, concer
   );
 }
 
-function Meute() {
+/** Page d'un morceau : choisir sa plateforme est l'action principale, elle est nommée et large. */
+function SoloLinks({ ep, onClip }: { ep: Episode; onClip: () => void }) {
+  const [copied, setCopied] = useState(false);
+  const share = async () => {
+    const url = `${window.location.origin}/${ep.slug}`;
+    try {
+      if (navigator.share) return await navigator.share({ title: `${ep.name}, ROBB`, url });
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      /* partage annulé */
+    }
+  };
+  return (
+    <>
+      <ul className={s.platforms}>
+        {ep.links.map((l) => (
+          <li key={l.key}>
+            <a href={l.url} target="_blank" rel="noopener" aria-label={`Écouter ${ep.name} sur ${brandName(l.key)}`}>
+              <BrandIcon name={l.key} size={20} />
+              {l.label}
+            </a>
+          </li>
+        ))}
+      </ul>
+      <div className={s.extras}>
+        {ep.clip && (
+          <button type="button" onClick={onClip}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4.8v14.4L19.5 12z" /></svg>
+            Voir le clip
+          </button>
+        )}
+        <button type="button" onClick={share}>{copied ? "Lien copié" : "Partager"}</button>
+      </div>
+    </>
+  );
+}
+
+function Meute({ source }: { source: string }) {
   const [state, setState] = useState<"idle" | "sending" | "done" | "error">("idle");
   const [msg, setMsg] = useState("");
   const [channel, setChannel] = useState<"email" | "sms">("email");
@@ -539,7 +571,7 @@ function Meute() {
         contact: f.get("contact"),
         consent: f.get("consent") === "on",
         website: f.get("website"),
-        source: utm ? `home/${utm}` : "home",
+        source: utm ? `${source}/${utm}` : source,
       }),
     }).catch(() => null);
     const json = await res?.json().catch(() => ({}));
