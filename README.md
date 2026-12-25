@@ -21,6 +21,17 @@ Les liens à mettre partout :
 
 Pour savoir d'où viennent tes visiteurs, ajoute `?utm_source=insta` (ou `tiktok`, `presse`…) à la fin du lien.
 
+## Studio : préparer une sortie, sans toucher au code
+
+`robbmusic.fr/studio`, depuis le téléphone ou l'ordinateur.
+
+1. « Recevoir le lien » : il arrive sur l'adresse `studioEmail` de `site.config.ts` (15 minutes pour l'ouvrir, puis 30 jours connecté).
+2. Titre, date de sortie, son complet (MP3 ou M4A, 26 Mo maximum), pochette, lien de pré-save.
+3. La veille de la sortie à 18 h (19 h l'été), la meute reçoit un lien privé pour écouter. À minuit, le lien s'arrête et mène à la page du morceau. Le son est effacé le lendemain matin.
+
+Le son est rangé dans Netlify Blobs, jamais dans ce dépôt, qui est public. Rien à remettre en ligne : ça ne coûte pas de mise en ligne.
+Les SMS : un seul par sortie, la veille s'il y a une avant-première, sinon le jour J.
+
 ## Ce que tu modifies : un seul fichier
 
 `site.config.ts` contient :
@@ -44,7 +55,7 @@ Sur GitHub, ouvre le fichier, clique sur le crayon, modifie et valide (« Commit
   - `BREVO_LIST_ID` : `3`
   - `CRON_SECRET` : une longue phrase secrète
   - `AUTO_NOTIFY` : `true` (mets `false` pour couper les envois aux fans)
-- **Envoi automatique** : la fonction `netlify/functions/release-cron.mts` tourne chaque jour à 10 h (heure de Paris).
+- **Envoi automatique** : la fonction `netlify/functions/release-cron.mts` tourne deux fois par jour, à 9 h et 17 h UTC (10 h et 18 h à Paris l'hiver, une heure plus tard l'été).
 
 ## Budget Netlify (gratuit : 300 crédits par mois)
 - Chaque mise en ligne (chaque « Commit changes » sur GitHub) coûte environ **15 crédits**. Groupe tes modifications : modifie `site.config.ts` en une seule fois.

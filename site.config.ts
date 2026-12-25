@@ -14,6 +14,7 @@ export const site = {
   deezerArtistId: "235481721",
 
   // ── Prochaine sortie (pré-save + compte à rebours) ──
+  // Le plus simple : robbmusic.fr/studio, sans toucher au code. Ce réglage-ci ne sert que si le Studio est vide.
   // Mets null quand rien n'est annoncé.
   // presaveUrl : ton lien HyperFollow DistroKid (pré-save Spotify/Apple/Deezer).
   upcoming: null as null | {
@@ -102,8 +103,11 @@ export const site = {
     director: "Robin Vidal",
     address: "58 rue de Monceau, 75008 Paris",
     siret: "934 882 911 00019",
-    contact: "robbprod@gmail.com",
+    contact: "iridiumusic@gmail.com",
   },
+
+  // ── Studio (robbmusic.fr/studio) : l'adresse qui reçoit le lien pour entrer ──
+  studioEmail: "iridiumusic@gmail.com",
 
   // ── Messages aux fans à chaque sortie ──
   notify: {
