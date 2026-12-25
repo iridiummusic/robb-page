@@ -18,8 +18,8 @@ export default function Legal() {
 
         <h2>Tes données</h2>
         <p>
-          Quand tu laisses ton email ou ton numéro pour être prévenu des sorties, ils servent uniquement à t'envoyer un
-          message à chaque nouvelle sortie de {site.artist}. Ils ne sont ni vendus ni partagés.
+          Quand tu laisses ton email ou ton numéro, ils servent uniquement à t'écrire pour chaque sortie de {site.artist} :
+          le lien d'avant-première la veille, puis l'annonce le jour J. Ils ne sont ni vendus ni partagés.
         </p>
         <p>
           Ils sont stockés chez Brevo (Sendinblue SAS, France), qui envoie les emails et SMS pour notre compte, et
