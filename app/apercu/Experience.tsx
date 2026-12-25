@@ -17,18 +17,30 @@ export type Episode = {
   coverSmall: string;
   hue: number;
   sat: number;
+  clip: string | null; // identifiant YouTube
   links: PlatformLink[];
+};
+
+export type Concert = {
+  date: string;
+  short: string; // 14.02
+  long: string; // dimanche 14 février 2027
+  city: string;
+  venue: string;
+  ticketUrl?: string;
+  soldOut?: boolean;
 };
 
 type Props = {
   episodes: Episode[];
   products: Product[];
+  concerts: Concert[];
   socials: { key: string; url: string }[];
   booking: string;
   shopUrl: string;
 };
 
-export default function Experience({ episodes, products, socials, booking, shopUrl }: Props) {
+export default function Experience({ episodes, products, concerts, socials, booking, shopUrl }: Props) {
   const rootRef = useRef<HTMLDivElement>(null);
   const scrollerRef = useRef<HTMLDivElement>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -38,15 +50,20 @@ export default function Experience({ episodes, products, socials, booking, shopU
   const currentId = useRef<number | null>(null);
   const request = useRef(0); // dernière demande de lecture : les précédentes s'annulent
   const soundRef = useRef(false);
+  const clipRef = useRef<HTMLDialogElement>(null);
+  const resumeAfterClip = useRef(false);
 
   const [sound, setSound] = useState(false); // le son ne part que si on le demande
   const [active, setActive] = useState(0); // index du panneau visible
   const [menu, setMenu] = useState(false);
+  const [clip, setClip] = useState<Episode | null>(null);
   const hasShop = products.length > 0;
-  const iMeute = episodes.length;
+  const hasLive = concerts.length > 0; // l'écran n'existe que s'il y a une date à venir
+  const iLive = hasLive ? episodes.length : -1;
+  const iMeute = episodes.length + (hasLive ? 1 : 0);
   const iShop = hasShop ? iMeute + 1 : -1;
   const iFin = iMeute + (hasShop ? 2 : 1);
-  const names = [...episodes.map((e) => e.name), "Rejoindre la meute", ...(hasShop ? ["Le vestiaire"] : []), "Contact"];
+  const names = [...episodes.map((e) => e.name), ...(hasLive ? ["Sur scène"] : []), "Rejoindre la meute", ...(hasShop ? ["Le vestiaire"] : []), "Contact"];
 
   /* ---------- son ---------- */
   const setLevel = useCallback((v: number) => {
@@ -198,6 +215,27 @@ export default function Experience({ episodes, products, socials, booking, shopU
     }
   };
 
+  // le clip s'ouvre par-dessus la page : l'extrait se tait, puis reprend à la fermeture
+  const openClip = (ep: Episode) => {
+    resumeAfterClip.current = soundRef.current;
+    if (soundRef.current) {
+      soundRef.current = false;
+      fadeTo(0, 0.2);
+      setTimeout(() => !soundRef.current && audioRef.current?.pause(), 220);
+    }
+    setClip(ep);
+    clipRef.current?.showModal();
+  };
+  const onClipClosed = () => {
+    const ep = clip;
+    setClip(null);
+    if (resumeAfterClip.current && ep) {
+      resumeAfterClip.current = false;
+      soundRef.current = true;
+      playEpisode(ep.id);
+    }
+  };
+
   const goTo = (i: number, instant = false) => {
     const el = scrollerRef.current?.querySelector(`[data-i="${i}"]`);
     el?.scrollIntoView({ behavior: instant ? "instant" : "smooth" });
@@ -304,12 +342,52 @@ export default function Experience({ episodes, products, socials, booking, shopU
                     </a>
                   </li>
                 ))}
-                <li className={s.listenLabel}>Écouter en entier</li>
+                {ep.clip && (
+                  <li>
+                    <button type="button" className={s.clipBtn} onClick={() => openClip(ep)}>
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4.8v14.4L19.5 12z" /></svg>
+                      Voir le clip
+                    </button>
+                  </li>
+                )}
               </ul>
             </div>
             {i === 0 && <span className={s.next} aria-hidden="true">Fais défiler</span>}
           </section>
         ))}
+
+        {hasLive && (
+          <section data-i={iLive} className={s.panel} aria-labelledby="live-t">
+            <div className={s.live}>
+              <h2 id="live-t" className={s.panelTitle}>Sur scène</h2>
+              <p className={s.liveDate} aria-hidden="true">{concerts[0].short}</p>
+              <p className={s.liveWhere}>
+                {concerts[0].venue}, {concerts[0].city}
+                <span>{concerts[0].long}</span>
+              </p>
+              {concerts[0].soldOut ? (
+                <p className={s.liveFull}>Complet</p>
+              ) : (
+                concerts[0].ticketUrl && (
+                  <a className={s.liveCta} href={concerts[0].ticketUrl} target="_blank" rel="noopener">
+                    Prendre ma place
+                  </a>
+                )
+              )}
+              {concerts.length > 1 && (
+                <ul className={s.liveMore}>
+                  {concerts.slice(1, 4).map((c) => (
+                    <li key={c.date + c.venue}>
+                      <span>{c.short}</span>
+                      <span>{c.venue}, {c.city}</span>
+                      {c.soldOut ? <em>Complet</em> : c.ticketUrl && <a href={c.ticketUrl} target="_blank" rel="noopener">Billets</a>}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </section>
+        )}
 
         <section data-i={iMeute} className={s.panel} aria-labelledby="meute-t">
           <Meute />
@@ -359,6 +437,33 @@ export default function Experience({ episodes, products, socials, booking, shopU
           </div>
         </section>
       </div>
+
+      {/* ----- le clip ----- */}
+      <dialog
+        ref={clipRef}
+        className={s.clip}
+        aria-label={clip ? `Clip de ${clip.name}` : "Clip"}
+        onClose={onClipClosed}
+        onClick={(e) => e.target === e.currentTarget && clipRef.current?.close()}
+      >
+        {clip && (
+          <>
+            <div className={s.clipBar}>
+              <span>{clip.name}</span>
+              <button type="button" onClick={() => clipRef.current?.close()}>Fermer</button>
+            </div>
+            <iframe
+              src={`https://www.youtube-nocookie.com/embed/${clip.clip}?autoplay=1&playsinline=1&rel=0`}
+              title={`Clip de ${clip.name}`}
+              allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+              allowFullScreen
+            />
+            <a className={s.clipLink} href={`https://www.youtube.com/watch?v=${clip.clip}`} target="_blank" rel="noopener">
+              Ouvrir dans YouTube
+            </a>
+          </>
+        )}
+      </dialog>
     </div>
   );
 }

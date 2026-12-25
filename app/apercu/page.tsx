@@ -3,7 +3,7 @@ import "@fontsource-variable/archivo/wdth.css";
 import { getCatalog, formatDate } from "@/lib/catalog";
 import { getPlatformLinks } from "@/lib/platforms";
 import { paletteFromCover } from "@/lib/palette";
-import { getProducts } from "@/lib/extras";
+import { getProducts, getClips, clipFor, upcomingConcerts } from "@/lib/extras";
 import { site } from "@/site.config";
 import Experience, { type Episode } from "./Experience";
 
@@ -17,7 +17,7 @@ export const revalidate = 3600;
 const EPISODES = 8; // les 7 Live Sessions + STARK
 
 export default async function Apercu() {
-  const catalog = (await getCatalog()).slice(0, EPISODES);
+  const [catalog, clips] = await Promise.all([getCatalog().then((c) => c.slice(0, EPISODES)), getClips()]);
   const [episodes, products] = await Promise.all([
     Promise.all(
       catalog.map(async (r): Promise<Episode> => {
@@ -35,6 +35,8 @@ export default async function Apercu() {
           coverSmall: r.coverSmall,
           hue: palette.hue,
           sat: palette.sat,
+          // la liste choisie à la main passe avant le flux de la chaîne ; pour un album, elle seule compte
+          clip: (clipFor(r.name, site.youtubeVideos) ?? (r.type === "album" ? null : clipFor(r.name, clips)))?.id ?? null,
           links: links.filter((l) => ["spotify", "appleMusic", "deezer"].includes(l.key)),
         };
       })
@@ -46,6 +48,11 @@ export default async function Apercu() {
     <Experience
       episodes={episodes}
       products={products}
+      concerts={upcomingConcerts().map((c) => ({
+        ...c,
+        short: `${c.date.slice(8, 10)}.${c.date.slice(5, 7)}`,
+        long: formatDate(c.date, { weekday: "long", day: "numeric", month: "long", year: "numeric" }),
+      }))}
       socials={Object.entries(site.socials).map(([key, url]) => ({ key, url: url as string }))}
       booking={site.bookingEmail}
       shopUrl={site.shopUrl}
